@@ -66,7 +66,12 @@ def _parent_blocked(pid: Int, needle: String, syscall_prefix: String) raises -> 
         var path = Python.import_module("pathlib")
         var root = "/proc/" + String(pid)
         var wchan = String(path.Path(root + "/wchan").read_text())
-        if wchan.find(needle) < 0:
+        var blocked = wchan.find(needle) >= 0
+        # Where the compiler inlines ep_poll (seen on NixOS 6.18), the
+        # kernel reports the caller as the wait channel.
+        if needle == "ep_poll" and wchan == "do_epoll_wait":
+            blocked = True
+        if not blocked:
             return False
         if syscall_prefix == "":
             return True
